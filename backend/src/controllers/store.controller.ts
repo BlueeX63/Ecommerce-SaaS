@@ -203,6 +203,30 @@ export function getProfile(req: Request, res: Response) {
   });
 }
 
+/** Name and phone are editable here; email stays tied to login and is changed through account security instead. */
+export async function updateProfile(req: Request, res: Response) {
+  const { tenantId, customerId } = me(req);
+  const body = parse(
+    z.object({
+      first_name: z.string().trim().min(1).max(100),
+      last_name: z.string().trim().min(1).max(100),
+      phone_number: optionalText(30),
+    }),
+    req.body,
+  );
+
+  const { data: customer, error } = await db
+    .from('customers')
+    .update({ first_name: body.first_name, last_name: body.last_name, phone_number: body.phone_number ?? null })
+    .eq('tenant_id', tenantId)
+    .eq('customer_id', customerId)
+    .select('first_name, last_name, phone_number, email')
+    .single();
+  if (error) throw error;
+
+  res.json(customer);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Orders & checkout (always priced server-side)
 // ---------------------------------------------------------------------------------------------
@@ -213,7 +237,7 @@ export async function listOrders(req: Request, res: Response) {
 
   const { data, error } = await db
     .from('orders')
-    .select('*, order_items(*), order_refunds(*)')
+    .select('*, order_items(*), order_refunds(*), fulfillments(*)')
     .eq('tenant_id', tenantId)
     .eq('customer_id', customerId)
     .order('created_date', { ascending: false })
@@ -222,14 +246,22 @@ export async function listOrders(req: Request, res: Response) {
 
   res.json(
     (data ?? []).map((order: any) => {
-      const { order_refunds, fulfillment_warehouse_id: _warehouse, shipping_latitude: _lat, shipping_longitude: _lng, created_by: _by, ...rest } = order;
+      const { order_refunds, fulfillments, fulfillment_warehouse_id: _warehouse, shipping_latitude: _lat, shipping_longitude: _lng, created_by: _by, ...rest } = order;
       const refunds: RefundRow[] = [...(order_refunds ?? [])].sort((x, y) => +new Date(y.created_date) - +new Date(x.created_date));
       const hasActive = refunds.some((r) => r.status === 'REQUESTED' || r.status === 'APPROVED');
+      const shipments = [...(fulfillments ?? [])].sort((x: any, y: any) => +new Date(y.created_date) - +new Date(x.created_date));
       return {
         ...rest,
         edit_window: editWindow(order),
         refund: refunds[0] ? publicRefund(refunds[0]) : null,
         refund_eligibility: refundEligibility(order, hasActive),
+        fulfillments: shipments.map((f: any) => ({
+          fulfillment_id: f.fulfillment_id,
+          carrier: f.carrier,
+          tracking_number: f.tracking_number,
+          status: f.status,
+          shipped_date: f.shipped_date,
+        })),
       };
     }),
   );

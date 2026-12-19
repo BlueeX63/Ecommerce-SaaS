@@ -8,12 +8,14 @@ import { notFound } from "next/navigation";
 import { QUANTUM_PRODUCTS, useQuantum } from "../../QuantumContext";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function QuantumProductDetails({ params, initialProduct }: { params: Promise<{ id: string }>, initialProduct?: any }) {
   const resolvedParams = use(params);
   const { basePath, addToCart, wishlist, toggleWishlist, currencySymbol } = useQuantum();
   const [activeTab, setActiveTab] = useState("description");
 
   const product = initialProduct || QUANTUM_PRODUCTS.find((p: any) => p.id === resolvedParams.id);
+  const { reviews: productReviews } = useProductReviews(product?.id);
 
   if (!product) {
     notFound();
@@ -162,59 +164,41 @@ export default function QuantumProductDetails({ params, initialProduct }: { para
               </AnimatePresence>
             </div>
 
-            {/* Review Section Simulation */}
+            {/* Reviews */}
             <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
               <div className="flex items-center justify-between mb-6">
                 <h3 className="font-playfair font-bold text-xl">Curator Notes</h3>
-                <button 
-                  onClick={() => {
-                    const el = document.getElementById('review-form');
-                    if (el) el.classList.toggle('hidden');
-                  }}
+                <Link
+                  href={`${basePath}/orders`}
                   className="text-xs font-bold uppercase tracking-wider text-[#111111] hover:text-gray-500 transition-colors border-b border-[#111111] pb-0.5"
                 >
                   Write a Review
-                </button>
+                </Link>
               </div>
 
-              {/* Expandable Form */}
-              <div id="review-form" className="hidden mb-8 p-6 bg-gray-50 rounded-2xl border border-gray-100">
-                <h4 className="font-bold text-sm font-inter mb-4 uppercase tracking-widest text-[#111111]">Submit Review</h4>
-                <div className="space-y-4">
-                  <div className="flex gap-2 text-yellow-400">
-                    {[1,2,3,4,5].map(i => <Star key={i} className="w-5 h-5 fill-current cursor-pointer hover:scale-110 transition-transform" />)}
-                  </div>
-                  <input type="text" placeholder="Your Name" className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm font-inter focus:outline-none focus:border-[#111111]" />
-                  <textarea placeholder="Share your experience with this artifact..." rows={3} className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm font-inter focus:outline-none focus:border-[#111111] resize-none"></textarea>
-                  <button 
-                    onClick={(e) => {
-                      e.preventDefault();
-                      const form = document.getElementById('review-form');
-                      if (form) form.classList.add('hidden');
-                      alert('Review submitted successfully!');
-                    }}
-                    className="w-full py-3 bg-[#111111] text-white rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-gray-800 transition-colors"
-                  >
-                    Submit
-                  </button>
+              {productReviews.length === 0 ? (
+                <p className="font-inter text-sm text-gray-500 italic">No notes yet. Purchases that have been delivered can be reviewed from your orders page.</p>
+              ) : (
+                <div className="space-y-6">
+                  {productReviews.map((review) => (
+                    <div key={review.id} className="flex gap-4">
+                      <div className="w-12 h-12 rounded-full bg-gray-200 shrink-0 flex items-center justify-center font-playfair font-bold text-gray-500">
+                        {review.authorName.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="font-bold font-playfair text-[#121212]">{review.authorName}</span>
+                          <span className="text-xs bg-[#111111]/10 text-[#111111] px-2 py-0.5 rounded font-inter font-bold">Verified</span>
+                        </div>
+                        <div className="flex gap-1 text-yellow-400 mb-2">
+                          {[1,2,3,4,5].map(i => <Star key={i} className={`w-3 h-3 ${i <= review.rating ? 'fill-current' : 'text-gray-200'}`} />)}
+                        </div>
+                        {review.comment && <p className="font-inter text-sm text-gray-600 italic">"{review.comment}"</p>}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-
-              <div className="flex gap-4">
-                <div className="w-12 h-12 rounded-full bg-gray-200 overflow-hidden shrink-0">
-                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop" className="w-full h-full object-cover" alt="Reviewer" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-bold font-playfair text-[#121212]">Elena R.</span>
-                    <span className="text-xs bg-[#111111]/10 text-[#111111] px-2 py-0.5 rounded font-inter font-bold">Verified</span>
-                  </div>
-                  <div className="flex gap-1 text-yellow-400 mb-2">
-                    {[1,2,3,4,5].map(i => <Star key={i} className="w-3 h-3 fill-current" />)}
-                  </div>
-                  <p className="font-inter text-sm text-gray-600 italic">"An absolute triumph of industrial design. It transforms the energy of the entire room."</p>
-                </div>
-              </div>
+              )}
             </div>
 
           </motion.div>

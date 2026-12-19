@@ -1,13 +1,14 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { HORIZON_PRODUCTS, useHorizon, HorizonReview } from "../../HorizonContext";
+import { HORIZON_PRODUCTS, useHorizon } from "../../HorizonContext";
 import { ArrowLeft, ChevronLeft, ChevronRight, Heart, Maximize2, Star } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function HorizonProductDetail({ initialProduct }: { initialProduct?: any } = {}) {
   const params = useParams();
   const { addToCart, toggleWishlist, wishlist, basePath, currencySymbol } = useHorizon();
@@ -18,12 +19,7 @@ export default function HorizonProductDetail({ initialProduct }: { initialProduc
   const [direction, setDirection] = useState(1);
   const gallery = product?.gallery || (product ? [product.image] : []);
 
-  // Local state for reviews to simulate adding a review
-  const [reviews, setReviews] = useState<HorizonReview[]>(product?.reviews || []);
-  const [newReviewText, setNewReviewText] = useState("");
-  const [newReviewRating, setNewReviewRating] = useState(5);
-  const [newReviewName, setNewReviewName] = useState("");
-  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const { reviews } = useProductReviews(product?.id);
 
   const isWishlisted = product ? wishlist.some(item => item.id === product.id) : false;
 
@@ -35,27 +31,6 @@ export default function HorizonProductDetail({ initialProduct }: { initialProduc
   const handlePrevImage = () => {
     setDirection(-1);
     setActiveImageIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
-  };
-
-  const submitReview = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newReviewText.trim() || !newReviewName.trim()) return;
-
-    setIsSubmittingReview(true);
-    setTimeout(() => {
-      const newReview: HorizonReview = {
-        id: `rev-${Date.now()}`,
-        author: newReviewName,
-        rating: newReviewRating,
-        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        text: newReviewText
-      };
-      setReviews(prev => [newReview, ...prev]);
-      setNewReviewText("");
-      setNewReviewName("");
-      setNewReviewRating(5);
-      setIsSubmittingReview(false);
-    }, 1000);
   };
 
   const slideVariants = {
@@ -234,12 +209,12 @@ export default function HorizonProductDetail({ initialProduct }: { initialProduc
                 {reviews.length === 0 ? (
                   <p className="font-outfit text-sm font-light text-black/50 italic">No feedback available for this asset yet.</p>
                 ) : (
-                  reviews.map((review: any) => (
+                  reviews.map((review) => (
                     <div key={review.id} className="bg-white p-8 border border-black/5 shadow-[0_10px_30px_rgba(0,0,0,0.02)]">
                       <div className="flex justify-between items-start mb-4">
                         <div>
-                          <h4 className="font-outfit font-medium text-sm text-[#111]">{review.author}</h4>
-                          <p className="font-outfit text-[10px] text-black/40 tracking-widest uppercase mt-1">{review.date}</p>
+                          <h4 className="font-outfit font-medium text-sm text-[#111]">{review.authorName}</h4>
+                          <p className="font-outfit text-[10px] text-black/40 tracking-widest uppercase mt-1">{new Date(review.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
                         </div>
                         <div className="flex gap-1">
                           {[...Array(5)].map((_, i) => (
@@ -247,76 +222,28 @@ export default function HorizonProductDetail({ initialProduct }: { initialProduc
                           ))}
                         </div>
                       </div>
-                      <p className="font-outfit text-sm font-light leading-relaxed text-black/70">
-                        "{review.text}"
-                      </p>
+                      {review.comment && (
+                        <p className="font-outfit text-sm font-light leading-relaxed text-black/70">
+                          "{review.comment}"
+                        </p>
+                      )}
                     </div>
                   ))
                 )}
               </div>
 
-              {/* Add Review Form */}
+              {/* Leave Feedback */}
               <div className="bg-[#F5F5F5] p-10">
-                <h3 className="font-cormorant text-3xl font-light text-[#111] mb-8">Leave Feedback</h3>
-                <form onSubmit={submitReview} className="space-y-8">
-                  <div className="flex flex-col gap-2">
-                    <label className="font-outfit text-[10px] uppercase tracking-[0.2em] text-black/60 font-medium">Rating</label>
-                    <div className="flex gap-2">
-                      {[1, 2, 3, 4, 5].map(num => (
-                        <button 
-                          key={num}
-                          type="button"
-                          onClick={() => setNewReviewRating(num)}
-                          className="p-1 hover:scale-110 transition-transform"
-                          style={{ cursor: "none" }}
-                        >
-                          <Star className={`w-5 h-5 ${num <= newReviewRating ? 'fill-[#F5D061] text-[#F5D061]' : 'text-black/20'}`} strokeWidth={1} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    <div className="relative group">
-                      <input 
-                        required 
-                        type="text" 
-                        value={newReviewName}
-                        onChange={(e) => setNewReviewName(e.target.value)}
-                        placeholder="Name"
-                        className="w-full bg-transparent border-b border-black/10 pb-3 font-outfit font-light text-sm text-[#111] focus:outline-none focus:border-black transition-colors peer placeholder-transparent" 
-                        style={{ cursor: "none" }}
-                      />
-                      <label className="absolute left-0 -top-5 text-[10px] uppercase tracking-[0.2em] font-outfit text-black/40 transition-all peer-placeholder-shown:top-0 peer-placeholder-shown:text-sm peer-focus:-top-5 peer-focus:text-[10px] peer-focus:text-black">
-                        Your Name
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="relative group pt-4">
-                    <textarea 
-                      required 
-                      rows={3}
-                      value={newReviewText}
-                      onChange={(e) => setNewReviewText(e.target.value)}
-                      placeholder="Feedback"
-                      className="w-full bg-transparent border-b border-black/10 pb-3 font-outfit font-light text-sm text-[#111] focus:outline-none focus:border-black transition-colors peer placeholder-transparent resize-none" 
-                      style={{ cursor: "none" }}
-                    />
-                    <label className="absolute left-0 -top-5 text-[10px] uppercase tracking-[0.2em] font-outfit text-black/40 transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-sm peer-focus:-top-5 peer-focus:text-[10px] peer-focus:text-black">
-                      Your Feedback
-                    </label>
-                  </div>
-
-                  <button 
-                    type="submit" 
-                    disabled={isSubmittingReview}
-                    style={{ cursor: "none" }}
-                    className="py-4 px-8 bg-black text-white text-[10px] uppercase tracking-[0.3em] font-outfit font-medium transition-all duration-300 hover:bg-black/80 disabled:opacity-50 mt-4 inline-block"
-                  >
-                    {isSubmittingReview ? "SUBMITTING..." : "SUBMIT FEEDBACK"}
-                  </button>
-                </form>
+                <h3 className="font-cormorant text-3xl font-light text-[#111] mb-4">Leave Feedback</h3>
+                <p className="font-outfit text-sm font-light text-black/60 mb-8">
+                  To keep feedback genuine, only delivered purchases can be reviewed. Write yours from your orders page.
+                </p>
+                <Link
+                  href={`${basePath}/orders`}
+                  className="py-4 px-8 bg-black text-white text-[10px] uppercase tracking-[0.3em] font-outfit font-medium transition-all duration-300 hover:bg-black/80 inline-block"
+                >
+                  GO TO ORDERS
+                </Link>
               </div>
 
             </div>

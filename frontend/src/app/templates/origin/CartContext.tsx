@@ -28,15 +28,6 @@ type CartItem = {
   quantity: number;
 };
 
-export type Review = {
-  id: string;
-  productId: string;
-  userName: string;
-  rating: number;
-  comment: string;
-  date: string;
-};
-
 type CartContextType = {
   currencySymbol: string;
   basePath: string;
@@ -63,10 +54,6 @@ type CartContextType = {
   couponError: string | null;
   applyCoupon: (code: string) => void;
   removeCoupon: () => void;
-
-  // Reviews
-  reviews: Review[];
-  addReview: (productId: string, rating: number, comment: string, userName: string) => void;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -99,7 +86,6 @@ export function CartProvider({ children , initialCustomData, basePath = '/templa
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
 
-  const [reviews, setReviews] = useState<Review[]>([]);
   // Saving must wait until the saved cart has been read back, or the empty initial state overwrites it
   // (React Strict Mode runs effects twice in development, which made refreshes empty the cart).
   const [hydrated, setHydrated] = useState(false);
@@ -107,7 +93,6 @@ export function CartProvider({ children , initialCustomData, basePath = '/templa
   useEffect(() => {
     const savedCart = localStorage.getItem("origin-preview-cart");
     const savedWishlist = localStorage.getItem("origin-preview-wishlist");
-    const savedReviews = localStorage.getItem("origin-reviews");
     if (savedCart) {
       try {
         setItems(JSON.parse(savedCart));
@@ -122,13 +107,6 @@ export function CartProvider({ children , initialCustomData, basePath = '/templa
         console.error("Failed to parse wishlist data", e);
       }
     }
-    if (savedReviews) {
-      try {
-        setReviews(JSON.parse(savedReviews));
-      } catch (e) {
-        console.error("Failed to parse reviews data", e);
-      }
-    }
     setHydrated(true);
   }, []);
 
@@ -136,8 +114,7 @@ export function CartProvider({ children , initialCustomData, basePath = '/templa
     if (!hydrated) return;
     localStorage.setItem("origin-preview-cart", JSON.stringify(items));
     localStorage.setItem("origin-preview-wishlist", JSON.stringify(wishlist));
-    localStorage.setItem("origin-reviews", JSON.stringify(reviews));
-  }, [items, wishlist, reviews, hydrated]);
+  }, [items, wishlist, hydrated]);
 
   const addToCart = (product: Product) => {
     setItems((prev) => {
@@ -234,39 +211,6 @@ export function CartProvider({ children , initialCustomData, basePath = '/templa
     setCouponError(null);
   };
 
-  const addReview = async (productId: string, rating: number, comment: string, userName: string) => {
-    try {
-      const res = await fetch('/api/v1/reviews', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId,
-          tenantId: '00000000-0000-0000-0000-000000000000',
-          rating,
-          comment,
-          title: 'Review',
-          customerId: null
-        })
-      });
-      
-      if (res.ok) {
-        const newReview: Review = {
-          id: Math.random().toString(36).substr(2, 9),
-          productId,
-          userName,
-          rating,
-          comment,
-          date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-        };
-        setReviews(prev => [...prev, newReview]);
-        // Call showToast if it exists in scope, else ignore
-        try { if (typeof (window as any) !== "undefined" && (window as any).showToast) (window as any).showToast("Review submitted successfully"); } catch(e) {}
-      }
-    } catch(err) {
-      console.error(err);
-    }
-  };;
-
   return (
     <CartContext.Provider
       value={{ basePath,
@@ -290,8 +234,6 @@ export function CartProvider({ children , initialCustomData, basePath = '/templa
         couponError,
         applyCoupon,
         removeCoupon,
-        reviews,
-        addReview,
       }}
     >
       {children}

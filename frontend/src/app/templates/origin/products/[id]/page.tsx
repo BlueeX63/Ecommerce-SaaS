@@ -7,16 +7,15 @@ import { ArrowLeft, ChevronRight, Heart } from "lucide-react";
 import { useState } from "react";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function OriginProductDetailPage({ initialProduct, relatedPool }: any) {
   const { id } = useParams();
   const router = useRouter();
-  const { addToCart, toggleWishlist, isInWishlist, reviews, addReview , currencySymbol, basePath } = useCart();
+  const { addToCart, toggleWishlist, isInWishlist, currencySymbol, basePath } = useCart();
   const [quantity, setQuantity] = useState(1);
-  const [reviewName, setReviewName] = useState("");
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState("");
-  
+
   const product = initialProduct || ALL_PRODUCTS.find((p: any) => p.id === id);
+  const { reviews: productReviews } = useProductReviews(product?.id);
 
   if (!product) {
     return (
@@ -31,18 +30,6 @@ export default function OriginProductDetailPage({ initialProduct, relatedPool }:
 
   // Find related products
   const relatedProducts = (relatedPool ?? ALL_PRODUCTS).filter((p: any) => p.category === product.category && p.id !== product.id).slice(0, 3);
-
-  const productReviews = reviews.filter(r => r.productId === product.id);
-
-  const handleReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (reviewName && reviewComment) {
-      addReview(product.id, reviewRating, reviewComment, reviewName);
-      setReviewName("");
-      setReviewComment("");
-      setReviewRating(5);
-    }
-  };
 
   return (
     <div className="w-full bg-[#fdfbf7] min-h-screen pt-12 pb-32">
@@ -156,8 +143,8 @@ export default function OriginProductDetailPage({ initialProduct, relatedPool }:
                   {productReviews.map((review: any) => (
                     <div key={review.id} className="border-b border-[#402c21]/10 pb-8 last:border-0 last:pb-0">
                       <div className="flex justify-between items-center mb-3">
-                        <span className="font-bold text-[#402c21] uppercase tracking-widest text-xs">{review.userName}</span>
-                        <span className="text-xs text-[#402c21]/50">{review.date}</span>
+                        <span className="font-bold text-[#402c21] uppercase tracking-widest text-xs">{review.authorName}</span>
+                        <span className="text-xs text-[#402c21]/50">{new Date(review.date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</span>
                       </div>
                       <div className="flex gap-1 mb-4">
                         {[...Array(5)].map((_, i) => (

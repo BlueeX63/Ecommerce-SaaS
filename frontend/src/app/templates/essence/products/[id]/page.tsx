@@ -8,18 +8,17 @@ import { ArrowLeft, Plus, Minus, Heart } from "lucide-react";
 import { useState } from "react";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function EssenceProductDetail({ initialProduct }: any) {
   const { basePath } = useCart();
   const params = useParams();
   const router = useRouter();
   const id = params?.id as string;
-  const { addToCart, toggleWishlist, isInWishlist, reviews, addReview, currencySymbol } = useCart();
+  const { addToCart, toggleWishlist, isInWishlist, currencySymbol } = useCart();
   const [quantity, setQuantity] = useState(1);
-  const [reviewName, setReviewName] = useState("");
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState("");
-  
+
   const product = initialProduct || ALL_PRODUCTS.find((p: any) => p.id === id);
+  const { reviews: productReviews } = useProductReviews(product?.id);
 
   if (!product) {
     return (
@@ -39,18 +38,6 @@ export default function EssenceProductDetail({ initialProduct }: any) {
     // For now, loop to add the correct quantity
     for(let i=0; i<quantity; i++) {
       addToCart(product);
-    }
-  };
-
-  const productReviews = reviews.filter(r => r.productId === product.id);
-
-  const handleReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (reviewName && reviewComment) {
-      addReview(product.id, reviewRating, reviewComment, reviewName);
-      setReviewName("");
-      setReviewComment("");
-      setReviewRating(5);
     }
   };
 
@@ -166,8 +153,8 @@ export default function EssenceProductDetail({ initialProduct }: any) {
                   {productReviews.map((review: any) => (
                     <div key={review.id} className="border-b border-[#4A3F35]/10 pb-8">
                       <div className="flex justify-between items-center mb-4">
-                        <span className="text-xs uppercase tracking-[0.2em] font-bold text-[#4A3F35]">{review.userName}</span>
-                        <span className="text-xs text-[#4A3F35]/50">{review.date}</span>
+                        <span className="text-xs uppercase tracking-[0.2em] font-bold text-[#4A3F35]">{review.authorName}</span>
+                        <span className="text-xs text-[#4A3F35]/50">{new Date(review.date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</span>
                       </div>
                       <div className="flex gap-1 mb-4">
                         {[...Array(5)].map((_, i) => (
@@ -183,52 +170,16 @@ export default function EssenceProductDetail({ initialProduct }: any) {
               )}
 
               <div className="bg-[#E3D8C8]/30 p-8">
-                <h3 className="font-serif text-2xl text-[#4A3F35] mb-8">Share Your Experience</h3>
-                <form onSubmit={handleReviewSubmit} className="space-y-6">
-                  <div>
-                    <label className="block text-[10px] uppercase tracking-[0.2em] font-bold text-[#4A3F35]/70 mb-2">Name</label>
-                    <input 
-                      type="text" 
-                      required 
-                      value={reviewName}
-                      onChange={(e) => setReviewName(e.target.value)}
-                      className="w-full bg-transparent border-b border-[#4A3F35]/20 py-3 text-sm focus:outline-none focus:border-[#4A3F35] transition-colors"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] uppercase tracking-[0.2em] font-bold text-[#4A3F35]/70 mb-2">Rating</label>
-                    <div className="flex gap-2">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => setReviewRating(star)}
-                          className="text-[#A69684]"
-                        >
-                          <svg className={`w-6 h-6 ${star <= reviewRating ? 'fill-[#A69684]' : 'fill-transparent'} stroke-[#A69684]`} viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
-                          </svg>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] uppercase tracking-[0.2em] font-bold text-[#4A3F35]/70 mb-2">Thoughts</label>
-                    <textarea 
-                      required 
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                      rows={4}
-                      className="w-full bg-transparent border border-[#4A3F35]/20 p-4 text-sm focus:outline-none focus:border-[#4A3F35] transition-colors resize-none"
-                    />
-                  </div>
-                  <button 
-                    type="submit"
-                    className="w-full bg-[#4A3F35] text-[#F3EDE2] py-4 text-xs uppercase tracking-[0.2em] font-bold hover:bg-[#332B25] transition-colors"
-                  >
-                    Submit
-                  </button>
-                </form>
+                <h3 className="font-serif text-2xl text-[#4A3F35] mb-4">Share Your Experience</h3>
+                <p className="text-[#4A3F35]/70 text-sm mb-6">
+                  To ensure the authenticity of our reviews, you can only review pieces you have purchased and received.
+                </p>
+                <Link
+                  href={`${basePath}/orders`}
+                  className="inline-block bg-[#4A3F35] text-[#F3EDE2] py-4 px-6 text-xs uppercase tracking-[0.2em] font-bold hover:bg-[#332B25] transition-colors"
+                >
+                  Go to Orders
+                </Link>
               </div>
             </div>
 

@@ -8,15 +8,11 @@ import { notFound, usePathname } from "next/navigation";
 import { useState, use } from "react";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function ProductDetailsPage({ params, initialProduct, relatedPool }: { params: Promise<{ id: string }>, initialProduct?: any, relatedPool?: any[] }) {
   const unwrappedParams = use(params);
-  const { addToCart, currencySymbol, toggleWishlist, isInWishlist, reviews, addReview, basePath } = useCart();
+  const { addToCart, currencySymbol, toggleWishlist, isInWishlist, basePath } = useCart();
   const [isAdding, setIsAdding] = useState(false);
-  
-
-  const [reviewName, setReviewName] = useState("");
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState("");
 
   const product = initialProduct || ALL_PRODUCTS.find((p) => p.id === unwrappedParams.id);
 
@@ -24,9 +20,9 @@ export default function ProductDetailsPage({ params, initialProduct, relatedPool
     notFound();
   }
 
-  const productReviews = reviews.filter(r => r.productId === product.id);
-  const averageRating = productReviews.length > 0 
-    ? productReviews.reduce((sum, r) => sum + r.rating, 0) / productReviews.length 
+  const { reviews: productReviews } = useProductReviews(product.id);
+  const averageRating = productReviews.length > 0
+    ? productReviews.reduce((sum, r) => sum + r.rating, 0) / productReviews.length
     : 5;
 
   // Get similar products (same category, excluding current)
@@ -38,16 +34,6 @@ export default function ProductDetailsPage({ params, initialProduct, relatedPool
     setIsAdding(true);
     addToCart(product);
     setTimeout(() => setIsAdding(false), 500);
-  };
-
-  const handleReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (reviewName && reviewComment) {
-      addReview(product.id, reviewRating, reviewComment, reviewName);
-      setReviewName("");
-      setReviewComment("");
-      setReviewRating(5);
-    }
   };
 
   return (
@@ -149,8 +135,8 @@ export default function ProductDetailsPage({ params, initialProduct, relatedPool
                 {productReviews.map(review => (
                   <div key={review.id} className="pb-10 border-b border-black/5 last:border-0 last:pb-0">
                     <div className="flex items-center justify-between mb-4">
-                      <p className="font-bold text-sm text-[#111111] uppercase tracking-widest">{review.userName}</p>
-                      <p className="text-xs text-black/40 font-medium">{review.date}</p>
+                      <p className="font-bold text-sm text-[#111111] uppercase tracking-widest">{review.authorName}</p>
+                      <p className="text-xs text-black/40 font-medium">{new Date(review.date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</p>
                     </div>
                     <div className="flex text-[#111111] mb-4">
                       {[...Array(5)].map((_, i) => (

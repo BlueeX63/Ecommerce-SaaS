@@ -8,18 +8,18 @@ import { Heart, Star, ShoppingBag, ArrowLeft, ArrowRight, Share2, Plus, Minus, C
 import { NEXUS_PRODUCTS, useShop } from "../../ShopContext";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function NexusProProductDetailPage({ initialProduct, relatedPool }: any) {
   const { id } = useParams();
   const { basePath, addToCart, toggleWishlist, isInWishlist , currencySymbol  } = useShop();
-  
+
   const product = initialProduct || NEXUS_PRODUCTS.find((p: any) => p.id === id);
   const [quantity, setQuantity] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [direction, setDirection] = useState(0);
   const [isReviewFormOpen, setIsReviewFormOpen] = useState(false);
-  const [reviewForm, setReviewForm] = useState({ author: '', rating: 5, content: '' });
-  const [localReviews, setLocalReviews] = useState<any[]>(product?.reviews || []);
+  const { reviews: localReviews } = useProductReviews(product?.id);
 
   const slideVariants = {
     enter: (direction: number) => ({
@@ -46,23 +46,6 @@ export default function NexusProProductDetailPage({ initialProduct, relatedPool 
   const prevImage = () => {
     setDirection(-1);
     setCurrentImageIndex((prev) => (prev === 0 ? product!.images!.length - 1 : prev - 1));
-  };
-
-  const handleReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reviewForm.author || !reviewForm.content) return;
-    
-    const newReview = {
-      id: `r_${Date.now()}`,
-      author: reviewForm.author,
-      rating: reviewForm.rating,
-      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      content: reviewForm.content
-    };
-    
-    setLocalReviews([newReview, ...localReviews]);
-    setIsReviewFormOpen(false);
-    setReviewForm({ author: '', rating: 5, content: '' });
   };
 
   const similarProducts = useMemo(() => {
@@ -285,8 +268,8 @@ export default function NexusProProductDetailPage({ initialProduct, relatedPool 
               >
                 <div className="flex justify-between items-start mb-6">
                   <div>
-                    <h4 className="font-bold text-lg mb-1">{review.author}</h4>
-                    <p className="text-[10px] uppercase tracking-widest text-white/50">{review.date}</p>
+                    <h4 className="font-bold text-lg mb-1">{review.authorName}</h4>
+                    <p className="text-[10px] uppercase tracking-widest text-white/50">{new Date(review.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
                   </div>
                   <div className="flex text-[#d4af37]">
                     {[...Array(5)].map((_, i) => (
@@ -294,7 +277,7 @@ export default function NexusProProductDetailPage({ initialProduct, relatedPool 
                     ))}
                   </div>
                 </div>
-                <p className="text-white/70 leading-relaxed font-light text-sm">"{review.content}"</p>
+                <p className="text-white/70 leading-relaxed font-light text-sm">"{review.comment}"</p>
               </motion.div>
             ))}
           </div>

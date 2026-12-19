@@ -20,6 +20,7 @@ storeRouter.delete('/wishlist', requireShopper, storeController.removeWishlistIt
 storeRouter.get('/addresses', requireShopper, storeController.listAddresses);
 storeRouter.post('/addresses', requireShopper, storeController.addAddress);
 storeRouter.get('/profile', requireShopper, storeController.getProfile);
+storeRouter.patch('/profile', requireShopper, limit('profile-update', 20, 60_000, (req) => req.shopper?.customerId), storeController.updateProfile);
 
 // --- Orders & checkout (always priced server-side) ------------------------------------------------
 storeRouter.get('/orders', requireShopper, storeController.listOrders);

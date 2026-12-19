@@ -8,17 +8,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Heart } from "lucide-react";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function CanvasProductDetailPage({ initialProduct }: { initialProduct?: any } = {}) {
   const params = useParams();
   const id = params?.id as string;
   const product = initialProduct || ALL_PRODUCTS.find((p) => p.id === id);
-  const { addToCart, toggleWishlist, isInWishlist, reviews, addReview, basePath, currencySymbol } = useCart();
+  const { addToCart, toggleWishlist, isInWishlist, basePath, currencySymbol } = useCart();
   const [isAdding, setIsAdding] = useState(false);
   const [activeTab, setActiveTab] = useState("details");
-
-  const [reviewName, setReviewName] = useState("");
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewComment, setReviewComment] = useState("");
+  const { reviews: productReviews } = useProductReviews(product?.id);
 
   if (!product) {
     return (
@@ -39,18 +37,6 @@ export default function CanvasProductDetailPage({ initialProduct }: { initialPro
     setIsAdding(true);
     addToCart(product, 1);
     setTimeout(() => setIsAdding(false), 1000);
-  };
-
-  const productReviews = reviews.filter(r => r.productId === product.id);
-
-  const handleReviewSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (reviewName && reviewComment) {
-      addReview(product.id, reviewRating, reviewComment, reviewName);
-      setReviewName("");
-      setReviewComment("");
-      setReviewRating(5);
-    }
   };
 
   return (
@@ -181,8 +167,8 @@ export default function CanvasProductDetailPage({ initialProduct }: { initialPro
                   {productReviews.map((review: any) => (
                     <div key={review.id} className="border border-white/10 p-6 bg-white/5">
                       <div className="flex justify-between items-start mb-6 border-b border-white/10 pb-4">
-                        <span className="text-[10px] uppercase tracking-[0.2em] font-mono text-white/80">USR_{review.userName}</span>
-                        <span className="text-[10px] uppercase tracking-[0.2em] font-mono text-white/40">{review.date}</span>
+                        <span className="text-[10px] uppercase tracking-[0.2em] font-mono text-white/80">USR_{review.authorName}</span>
+                        <span className="text-[10px] uppercase tracking-[0.2em] font-mono text-white/40">{new Date(review.date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</span>
                       </div>
                       <div className="flex gap-2 mb-6">
                         {[...Array(5)].map((_, i) => (
@@ -199,48 +185,16 @@ export default function CanvasProductDetailPage({ initialProduct }: { initialPro
             </div>
 
             <div className="border border-white/20 p-8">
-              <h3 className="font-serif text-2xl uppercase tracking-tighter mb-8">Submit Data</h3>
-              <form onSubmit={handleReviewSubmit} className="space-y-8">
-                <div>
-                  <label className="block text-[10px] uppercase tracking-[0.2em] font-mono text-white/50 mb-4"> IDENTIFIER</label>
-                  <input 
-                    type="text" 
-                    required 
-                    value={reviewName}
-                    onChange={(e) => setReviewName(e.target.value)}
-                    className="w-full bg-transparent border border-white/20 p-4 text-xs font-mono focus:outline-none focus:border-white transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] uppercase tracking-[0.2em] font-mono text-white/50 mb-4"> METRIC</label>
-                  <div className="flex gap-4">
-                    {[1, 2, 3, 4, 5].map((val) => (
-                      <button
-                        key={val}
-                        type="button"
-                        onClick={() => setReviewRating(val)}
-                        className={`w-8 h-8 border border-white transition-colors ${val <= reviewRating ? 'bg-white' : 'bg-transparent hover:bg-white/20'}`}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[10px] uppercase tracking-[0.2em] font-mono text-white/50 mb-4"> LOG</label>
-                  <textarea 
-                    required 
-                    value={reviewComment}
-                    onChange={(e) => setReviewComment(e.target.value)}
-                    rows={4}
-                    className="w-full bg-transparent border border-white/20 p-4 text-xs font-mono focus:outline-none focus:border-white transition-colors resize-none"
-                  />
-                </div>
-                <button 
-                  type="submit"
-                  className="w-full bg-white text-black py-6 text-[10px] uppercase tracking-[0.2em] font-bold hover:bg-black hover:text-white border border-white transition-colors"
-                >
-                  Execute Submission
-                </button>
-              </form>
+              <h3 className="font-serif text-2xl uppercase tracking-tighter mb-4">Submit Data</h3>
+              <p className="text-xs font-mono uppercase tracking-[0.1em] text-white/50 mb-8">
+                Access restricted. Only verified, delivered acquisitions may log critique.
+              </p>
+              <Link
+                href={`${basePath}/orders`}
+                className="inline-block bg-white text-black py-4 px-8 text-[10px] uppercase tracking-[0.2em] font-bold hover:bg-black hover:text-white border border-white transition-colors"
+              >
+                Go to Orders
+              </Link>
             </div>
           </div>
 

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { User, Package, LogOut, Loader2, MapPin, Phone, Mail, ShoppingBag, Clock, CheckCircle, Truck, XCircle, RotateCcw, LifeBuoy, Banknote } from "lucide-react";
+import { User, Package, LogOut, Loader2, MapPin, Phone, Mail, ShoppingBag, Clock, CheckCircle, Truck, XCircle, RotateCcw, LifeBuoy, Banknote, Star } from "lucide-react";
 import { PremiumLoader } from "@/components/auth/PremiumLoader";
 import { OrderHelp } from "@/components/storefront/OrderHelp";
 import { RefundForm, RefundStatus, type RefundEligibility, type RefundInfo } from "@/components/storefront/OrderRefund";
@@ -62,7 +62,8 @@ type Order = {
   edit_window?: { open: boolean; reason: string | null; hoursLeft: number; closesAt: string };
   refund?: RefundInfo | null;
   refund_eligibility?: RefundEligibility;
-  order_items: { order_item_id: string; product_name: string; quantity: number; total_price: number }[];
+  order_items: { order_item_id: string; product_id: string | null; product_name: string; quantity: number; total_price: number }[];
+  fulfillments?: { fulfillment_id: string; carrier: string | null; tracking_number: string | null; status: string; shipped_date: string | null }[];
 };
 
 const ACTIVE_STATUSES = ["PENDING", "PROCESSING", "SHIPPED"];
@@ -108,6 +109,15 @@ export default function AccountCenter({
   const [actionError, setActionError] = useState<string | null>(null);
   const [helpOrderId, setHelpOrderId] = useState<string | null>(null);
   const [refundOrderId, setRefundOrderId] = useState<string | null>(null);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({ first_name: "", last_name: "", phone_number: "" });
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [reviewItemId, setReviewItemId] = useState<string | null>(null);
+  const [reviewForm, setReviewForm] = useState({ rating: 5, title: "", comment: "" });
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [reviewedItemIds, setReviewedItemIds] = useState<Set<string>>(new Set());
   const slug = basePath.replace(/^\/store\//, "").split("/")[0] || "";
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -215,6 +225,82 @@ export default function AccountCenter({
     }
   };
 
+  const startReview = (itemId: string) => {
+    setReviewItemId(itemId);
+    setReviewForm({ rating: 5, title: "", comment: "" });
+    setReviewError(null);
+  };
+
+  const submitReview = async (orderItemId: string, productId: string) => {
+    setReviewSubmitting(true);
+    setReviewError(null);
+    try {
+      const res = await fetch(`/api/v1/store/reviews`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          product_id: productId,
+          order_item_id: orderItemId,
+          rating: reviewForm.rating,
+          title: reviewForm.title.trim() || undefined,
+          comment: reviewForm.comment.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok || res.status === 409) {
+        setReviewedItemIds((prev) => new Set(prev).add(orderItemId));
+        setReviewItemId(null);
+      } else {
+        setReviewError(data.error || "Failed to submit review");
+      }
+    } catch {
+      setReviewError("Failed to submit review. Please try again.");
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
+
+  const startEditingProfile = () => {
+    setProfileForm({
+      first_name: profile?.first_name || "",
+      last_name: profile?.last_name || "",
+      phone_number: profile?.phone_number || "",
+    });
+    setProfileError(null);
+    setIsEditingProfile(true);
+  };
+
+  const handleProfileSave = async () => {
+    if (!profileForm.first_name.trim() || !profileForm.last_name.trim()) {
+      setProfileError("First and last name are required");
+      return;
+    }
+    setProfileSaving(true);
+    setProfileError(null);
+    try {
+      const res = await fetch(`/api/v1/store/profile${slug ? `?slug=${slug}` : ""}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          first_name: profileForm.first_name.trim(),
+          last_name: profileForm.last_name.trim(),
+          phone_number: profileForm.phone_number.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setProfile(data);
+        setIsEditingProfile(false);
+      } else {
+        setProfileError(data.error || "Failed to update profile");
+      }
+    } catch {
+      setProfileError("Failed to update profile. Please try again.");
+    } finally {
+      setProfileSaving(false);
+    }
+  };
+
   if (isCheckingAuth) return <PremiumLoader />;
 
   const t = theme;
@@ -318,20 +404,102 @@ export default function AccountCenter({
                             </div>
                           )}
 
+                          {order.fulfillments && order.fulfillments.length > 0 && (
+                            <div className="mb-5 space-y-2">
+                              {order.fulfillments.map((f) => (
+                                <div key={f.fulfillment_id} className={`flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 border px-4 py-3 text-sm ${t.rounded} ${t.cardBorder}`}>
+                                  <div className="flex items-center gap-2">
+                                    <Truck className="h-4 w-4 shrink-0" />
+                                    <span className="font-medium">{f.status.replace(/_/g, " ")}</span>
+                                  </div>
+                                  {(f.carrier || f.tracking_number) && (
+                                    <span className={`${t.textMuted} text-xs`}>
+                                      {f.carrier ? f.carrier : "Carrier"}
+                                      {f.tracking_number ? ` · Tracking #${f.tracking_number}` : ""}
+                                      {f.shipped_date ? ` · shipped ${formatShortDate(f.shipped_date)}` : ""}
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
                           <div className={`pt-5 border-t ${t.cardBorder} grid grid-cols-1 md:grid-cols-2 gap-6`}>
                             <div className="space-y-2">
                               <h4 className={`text-xs font-medium ${t.textMuted} ${labelClass}`}>Items</h4>
-                              {order.order_items?.map((item) => (
-                                <div key={item.order_item_id} className="flex justify-between gap-3 text-sm">
-                                  <span>
-                                    {item.quantity}x {item.product_name}
-                                  </span>
-                                  <span className="tabular-nums">
-                                    {symbol}
-                                    {Number(item.total_price).toFixed(2)}
-                                  </span>
-                                </div>
-                              ))}
+                              {order.order_items?.map((item) => {
+                                const canReview = order.fulfillment_status === "FULFILLED" && item.product_id && !reviewedItemIds.has(item.order_item_id);
+                                return (
+                                  <div key={item.order_item_id}>
+                                    <div className="flex justify-between gap-3 text-sm">
+                                      <span>
+                                        {item.quantity}x {item.product_name}
+                                      </span>
+                                      <span className="tabular-nums">
+                                        {symbol}
+                                        {Number(item.total_price).toFixed(2)}
+                                      </span>
+                                    </div>
+                                    {reviewedItemIds.has(item.order_item_id) && (
+                                      <p className={`text-xs ${t.textMuted} mt-1`}>Review submitted — thank you!</p>
+                                    )}
+                                    {canReview && reviewItemId !== item.order_item_id && (
+                                      <button
+                                        onClick={() => startReview(item.order_item_id)}
+                                        className={`mt-1 text-xs underline ${t.textMuted}`}
+                                      >
+                                        Write a review
+                                      </button>
+                                    )}
+                                    {reviewItemId === item.order_item_id && (
+                                      <div className={`mt-2 p-4 border ${t.cardBorder} ${t.rounded} space-y-3`}>
+                                        {reviewError && <p className="text-xs text-red-500">{reviewError}</p>}
+                                        <div className="flex gap-1">
+                                          {[1, 2, 3, 4, 5].map((star) => (
+                                            <button
+                                              key={star}
+                                              type="button"
+                                              onClick={() => setReviewForm((f) => ({ ...f, rating: star }))}
+                                              aria-label={`${star} star`}
+                                            >
+                                              <Star className={`w-5 h-5 ${star <= reviewForm.rating ? "fill-current" : ""}`} />
+                                            </button>
+                                          ))}
+                                        </div>
+                                        <input
+                                          value={reviewForm.title}
+                                          onChange={(e) => setReviewForm((f) => ({ ...f, title: e.target.value }))}
+                                          placeholder="Title (optional)"
+                                          className={`w-full bg-transparent border ${t.cardBorder} ${t.rounded} px-3 py-2 text-sm outline-none`}
+                                        />
+                                        <textarea
+                                          value={reviewForm.comment}
+                                          onChange={(e) => setReviewForm((f) => ({ ...f, comment: e.target.value }))}
+                                          placeholder="Share your thoughts (optional)"
+                                          rows={3}
+                                          className={`w-full bg-transparent border ${t.cardBorder} ${t.rounded} px-3 py-2 text-sm outline-none resize-none`}
+                                        />
+                                        <div className="flex gap-3">
+                                          <button
+                                            onClick={() => submitReview(item.order_item_id, item.product_id!)}
+                                            disabled={reviewSubmitting}
+                                            className={`px-4 py-2 ${t.rounded} text-xs font-medium ${t.accentBg} ${t.accentText} disabled:opacity-60`}
+                                          >
+                                            {reviewSubmitting ? "Submitting..." : "Submit review"}
+                                          </button>
+                                          <button
+                                            onClick={() => setReviewItemId(null)}
+                                            disabled={reviewSubmitting}
+                                            className={`px-4 py-2 ${t.rounded} text-xs font-medium border ${t.cardBorder} ${t.textMuted}`}
+                                          >
+                                            Cancel
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
                               <div className={`mt-3 space-y-1 border-t pt-3 text-xs ${t.cardBorder} ${t.textMuted}`}>
                                 <div className="flex justify-between">
                                   <span>Subtotal</span>
@@ -517,30 +685,100 @@ export default function AccountCenter({
                 </motion.div>
               ) : (
                 <motion.div key="profile" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-4 max-w-lg">
-                  <div className={`grid grid-cols-2 gap-4`}>
-                    <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg}`}>
-                      <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-2`}>First Name</label>
-                      <p className="text-sm font-medium">{profile?.first_name || "-"}</p>
-                    </div>
-                    <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg}`}>
-                      <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-2`}>Last Name</label>
-                      <p className="text-sm font-medium">{profile?.last_name || "-"}</p>
-                    </div>
-                  </div>
-                  <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg} flex items-center gap-4`}>
-                    <Mail className={`w-4 h-4 ${t.textMuted}`} />
-                    <div>
-                      <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-1`}>Email</label>
-                      <p className="text-sm font-medium">{profile?.email || "Not provided"}</p>
-                    </div>
-                  </div>
-                  <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg} flex items-center gap-4`}>
-                    <Phone className={`w-4 h-4 ${t.textMuted}`} />
-                    <div>
-                      <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-1`}>Phone</label>
-                      <p className="text-sm font-medium">{profile?.phone_number || "Not provided"}</p>
-                    </div>
-                  </div>
+                  {profileError && <p className="text-sm text-red-500">{profileError}</p>}
+
+                  {isEditingProfile ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg}`}>
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-2`}>First Name</label>
+                          <input
+                            value={profileForm.first_name}
+                            onChange={(e) => setProfileForm((p) => ({ ...p, first_name: e.target.value }))}
+                            className="w-full bg-transparent text-sm font-medium outline-none"
+                          />
+                        </div>
+                        <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg}`}>
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-2`}>Last Name</label>
+                          <input
+                            value={profileForm.last_name}
+                            onChange={(e) => setProfileForm((p) => ({ ...p, last_name: e.target.value }))}
+                            className="w-full bg-transparent text-sm font-medium outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg} flex items-center gap-4`}>
+                        <Mail className={`w-4 h-4 ${t.textMuted}`} />
+                        <div>
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-1`}>Email</label>
+                          <p className="text-sm font-medium">{profile?.email || "Not provided"}</p>
+                        </div>
+                      </div>
+                      <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg} flex items-center gap-4`}>
+                        <Phone className={`w-4 h-4 ${t.textMuted} shrink-0`} />
+                        <div className="flex-1">
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-1`}>Phone</label>
+                          <input
+                            value={profileForm.phone_number}
+                            onChange={(e) => setProfileForm((p) => ({ ...p, phone_number: e.target.value }))}
+                            className="w-full bg-transparent text-sm font-medium outline-none"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-3">
+                        <button
+                          onClick={handleProfileSave}
+                          disabled={profileSaving}
+                          className={`px-5 py-2.5 ${t.rounded} text-sm font-medium ${t.accentBg} ${t.accentText} disabled:opacity-60`}
+                        >
+                          {profileSaving ? "Saving..." : "Save changes"}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setIsEditingProfile(false);
+                            setProfileError(null);
+                          }}
+                          disabled={profileSaving}
+                          className={`px-5 py-2.5 ${t.rounded} text-sm font-medium border ${t.cardBorder} ${t.textMuted}`}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className={`grid grid-cols-2 gap-4`}>
+                        <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg}`}>
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-2`}>First Name</label>
+                          <p className="text-sm font-medium">{profile?.first_name || "-"}</p>
+                        </div>
+                        <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg}`}>
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-2`}>Last Name</label>
+                          <p className="text-sm font-medium">{profile?.last_name || "-"}</p>
+                        </div>
+                      </div>
+                      <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg} flex items-center gap-4`}>
+                        <Mail className={`w-4 h-4 ${t.textMuted}`} />
+                        <div>
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-1`}>Email</label>
+                          <p className="text-sm font-medium">{profile?.email || "Not provided"}</p>
+                        </div>
+                      </div>
+                      <div className={`p-5 border ${t.cardBorder} ${t.rounded} ${t.cardBg} flex items-center gap-4`}>
+                        <Phone className={`w-4 h-4 ${t.textMuted}`} />
+                        <div>
+                          <label className={`block text-[10px] font-medium ${t.textMuted} ${labelClass} mb-1`}>Phone</label>
+                          <p className="text-sm font-medium">{profile?.phone_number || "Not provided"}</p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={startEditingProfile}
+                        className={`px-5 py-2.5 ${t.rounded} text-sm font-medium ${t.accentBg} ${t.accentText}`}
+                      >
+                        Edit profile
+                      </button>
+                    </>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>

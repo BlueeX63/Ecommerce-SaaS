@@ -8,12 +8,14 @@ import Link from "next/link";
 import { VELOCITY_PRODUCTS, useVelocity } from "../../VelocityContext";
 
 import { DeliveryEstimate } from "@/components/storefront/DeliveryEstimate";
+import { useProductReviews } from "@/lib/storefront/reviews";
 export default function VelocityProductDetails({ initialProduct, relatedPool }: any) {
   const { id } = useParams();
   const router = useRouter();
   const { addToCart, setIsCartOpen, toggleWishlist, wishlist , currencySymbol, basePath } = useVelocity();
-  
+
   const product = initialProduct || VELOCITY_PRODUCTS.find((p: any) => p.id === id);
+  const { reviews: productReviews } = useProductReviews(product?.id);
   const [selectedSize, setSelectedSize] = useState("L");
   const [isAdding, setIsAdding] = useState(false);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
@@ -212,25 +214,26 @@ export default function VelocityProductDetails({ initialProduct, relatedPool }: 
               </div>
             </div>
             <div className="lg:col-span-2 space-y-6">
-              {[
-                { id: 'OP-42', rating: 5, date: '2026-07-26', text: 'Flawless integration with my neural link. The materials withstand extreme heat. Essential for Sector 4 drops.' },
-                { id: 'OP-99', rating: 4, date: '2026-07-21', text: 'Solid build quality. Took a hit from an EMP and circuitry remained intact. Sizing runs slightly large.' }
-              ].map((review: any, i: number) => (
-                <div key={i} className="bg-white/5 border border-white/10 p-6">
-                  <div className="flex justify-between items-start mb-4 border-b border-white/10 pb-4">
-                    <div>
-                      <p className="text-xs font-bold text-[#00f0ff] uppercase tracking-widest mb-1">{review.id}</p>
-                      <p className="text-[10px] text-white/50 uppercase tracking-widest">{review.date}</p>
+              {productReviews.length === 0 ? (
+                <p className="text-sm text-white/50 font-space">No field reports yet. Be the first to review this product.</p>
+              ) : (
+                productReviews.map((review) => (
+                  <div key={review.id} className="bg-white/5 border border-white/10 p-6">
+                    <div className="flex justify-between items-start mb-4 border-b border-white/10 pb-4">
+                      <div>
+                        <p className="text-xs font-bold text-[#00f0ff] uppercase tracking-widest mb-1">{review.authorName}</p>
+                        <p className="text-[10px] text-white/50 uppercase tracking-widest">{new Date(review.date).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" })}</p>
+                      </div>
+                      <div className="flex gap-1 text-[#ff003c]">
+                        {[...Array(5)].map((_, j) => (
+                          <Target key={j} className={`w-4 h-4 ${j < review.rating ? 'opacity-100' : 'opacity-30'}`} />
+                        ))}
+                      </div>
                     </div>
-                    <div className="flex gap-1 text-[#ff003c]">
-                      {[...Array(5)].map((_, j) => (
-                        <Target key={j} className={`w-4 h-4 ${j < review.rating ? 'opacity-100' : 'opacity-30'}`} />
-                      ))}
-                    </div>
+                    <p className="text-sm text-white/70 font-space leading-relaxed">{review.comment}</p>
                   </div>
-                  <p className="text-sm text-white/70 font-space leading-relaxed">{review.text}</p>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>

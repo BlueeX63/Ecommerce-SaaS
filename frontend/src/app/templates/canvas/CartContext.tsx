@@ -29,15 +29,6 @@ type CartItem = {
   quantity: number;
 };
 
-export type Review = {
-  id: string;
-  productId: string;
-  userName: string;
-  rating: number;
-  comment: string;
-  date: string;
-};
-
 type CartContextType = {
   currencySymbol: string;
   basePath: string;
@@ -62,10 +53,6 @@ type CartContextType = {
   couponError: string | null;
   applyCoupon: (code: string) => void;
   removeCoupon: () => void;
-
-  // Reviews
-  reviews: Review[];
-  addReview: (productId: string, rating: number, comment: string, userName: string) => void;
 };
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
@@ -97,12 +84,9 @@ export function CartProvider({ children , initialCustomData , basePath = '/templ
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
 
-  const [reviews, setReviews] = useState<Review[]>([]);
-
   useEffect(() => {
     const savedCart = localStorage.getItem("canvas_cart");
     const savedWishlist = localStorage.getItem("canvas_wishlist");
-    const savedReviews = localStorage.getItem("canvas_reviews");
     if (savedCart) {
       try {
         setItems(JSON.parse(savedCart));
@@ -117,13 +101,6 @@ export function CartProvider({ children , initialCustomData , basePath = '/templ
         console.error("Failed to parse wishlist");
       }
     }
-    if (savedReviews) {
-      try {
-        setReviews(JSON.parse(savedReviews));
-      } catch (e) {
-        console.error("Failed to parse reviews");
-      }
-    }
     setMounted(true);
   }, []);
 
@@ -131,9 +108,8 @@ export function CartProvider({ children , initialCustomData , basePath = '/templ
     if (mounted) {
       localStorage.setItem("canvas_cart", JSON.stringify(items));
       localStorage.setItem("canvas_wishlist", JSON.stringify(wishlist));
-      localStorage.setItem("canvas_reviews", JSON.stringify(reviews));
     }
-  }, [items, wishlist, reviews, mounted]);
+  }, [items, wishlist, mounted]);
 
   const addToCart = (product: Product, quantity = 1) => {
     setItems((prev) => {
@@ -222,39 +198,6 @@ export function CartProvider({ children , initialCustomData , basePath = '/templ
     setCouponError(null);
   };
 
-  const addReview = async (productId: string, rating: number, comment: string, userName: string) => {
-    try {
-      const res = await fetch('/api/v1/reviews', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId,
-          tenantId: '00000000-0000-0000-0000-000000000000',
-          rating,
-          comment,
-          title: 'Review',
-          customerId: null
-        })
-      });
-      
-      if (res.ok) {
-        const newReview: Review = {
-          id: Math.random().toString(36).substr(2, 9),
-          productId,
-          userName,
-          rating,
-          comment,
-          date: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
-        };
-        setReviews(prev => [...prev, newReview]);
-        // Call showToast if it exists in scope, else ignore
-        try { if (typeof (window as any) !== "undefined" && (window as any).showToast) (window as any).showToast("Review submitted successfully"); } catch(e) {}
-      }
-    } catch(err) {
-      console.error(err);
-    }
-  };;
-
   return (
     <CartContext.Provider
       value={{ basePath,
@@ -276,8 +219,6 @@ export function CartProvider({ children , initialCustomData , basePath = '/templ
         couponError,
         applyCoupon,
         removeCoupon,
-        reviews,
-        addReview,
       }}
     >
       {children}
